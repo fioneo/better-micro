@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -46,6 +47,13 @@ var (
 
 	// To be used for fails on (over-)write with safe writes
 	ErrOverwrite = OverwriteError{}
+	// Logger for errors and info messages
+	Logger *log.Logger
+	// Debug logger if compile-time variables is set
+	DebugLogger *log.Logger
+	// WorkingDir is Micro's working directory
+	// It changes only through cd command
+	WorkDir string
 )
 
 // To be used for file writes before umask is applied

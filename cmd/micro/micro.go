@@ -331,7 +331,14 @@ func main() {
 		defer pprof.StopCPUProfile()
 	}
 
-	InitLog()
+	tmp := os.TempDir()
+	InitLog(filepath.Join(tmp, "micro.log"))
+
+	wd, err := os.Getwd()
+	if err != nil {
+		log.Fatal("get working directory: ", err)
+	}
+	util.WorkDir = wd
 
 	err = config.InitConfigDir(*flagConfigDir)
 	if err != nil {
@@ -403,6 +410,7 @@ func main() {
 					b.Backup()
 				}
 			}
+			log.Print(err)
 			exit(1)
 		}
 	}()
