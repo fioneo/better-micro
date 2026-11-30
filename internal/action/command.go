@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,6 +59,10 @@ func InitCommands() {
 		"reload":      {(*BufPane).ReloadCmd, nil},
 		"reopen":      {(*BufPane).ReopenCmd, nil},
 		"cd":          {(*BufPane).CdCmd, buffer.FileComplete},
+		"rm":          {(*BufPane).RmCmd, buffer.FileComplete},
+		"rename":      {(*BufPane).RenameCmd, nil},
+		"touch":       {(*BufPane).TouchCmd, nil},
+		"mkdir":       {(*BufPane).MkdirCmd, nil},
 		"pwd":         {(*BufPane).PwdCmd, nil},
 		"open":        {(*BufPane).OpenCmd, buffer.FileComplete},
 		"tabmove":     {(*BufPane).TabMoveCmd, nil},
@@ -267,7 +272,8 @@ func (h *BufPane) CdCmd(args []string) {
 			InfoBar.Error(err)
 			return
 		}
-		wd, _ := os.Getwd()
+		util.WorkDir = path
+		wd := util.WorkDir
 		for _, b := range buffer.OpenBuffers {
 			if len(b.Path) > 0 {
 				b.Path, _ = util.MakeRelative(b.AbsPath, wd)
@@ -276,6 +282,96 @@ func (h *BufPane) CdCmd(args []string) {
 				}
 			}
 		}
+	}
+}
+
+// RmCmd removes the given files in the current directory
+func (h *BufPane) RmCmd(args []string) {
+	if len(args) > 0 {
+		info, sErr := os.Stat(args[0])
+		if sErr != nil {
+			InfoBar.Error(sErr)
+			return
+		}
+		var err error
+
+		if !info.IsDir() {
+			err = os.Remove(info.Name())
+		} else {
+			err = os.RemoveAll(info.Name())
+		}
+
+		if err != nil {
+			InfoBar.Error(err)
+			return
+		}
+
+	removePane:
+		for _, t := range Tabs.List {
+			for i, p := range t.Panes {
+				if p.Name() == info.Name() {
+					if len(Tabs.List) > 1 && len(t.Panes) == 1 {
+						Tabs.RemoveTab(t.ID())
+					} else if len(Tabs.List) == 1 {
+						h.ForceQuit()
+					} else if len(t.Panes) > 1 {
+						t.RemovePane(i)
+					}
+					break removePane
+				}
+			}
+		}
+
+		InfoBar.Message("Remove ", info.Name())
+	}
+}
+
+// RenameCmd renames a file in the current directory
+// Expects two arguments: old name and new name
+func (h *BufPane) RenameCmd(args []string) {
+	if len(args) >= 2 {
+		if err := os.Rename(args[0], args[1]); err != nil {
+			InfoBar.Error(err)
+			log.Print(err)
+			return
+		}
+
+		wd := util.WorkDir
+		for _, b := range buffer.OpenBuffers {
+			if b.AbsPath == filepath.Join(wd, args[0]) {
+				b.AbsPath = filepath.Join(wd, args[1])
+				b.Path = args[1]
+				b.SetName(args[1])
+			}
+		}
+
+		InfoBar.Message(fmt.Sprintf("Rename %s to %s", args[0], args[1]))
+	}
+}
+
+// TouchCmd creates new file in the current directory
+// Does nothing if the file already exist
+func (h *BufPane) TouchCmd(args []string) {
+	if len(args) > 0 {
+		f, err := os.OpenFile(args[0], os.O_CREATE|os.O_WRONLY, 0644)
+		if err != nil {
+			InfoBar.Error(err)
+			log.Print(err)
+			return
+		}
+		f.Close()
+		InfoBar.Message("Create " + args[0])
+	}
+}
+
+// MkdirCmd creates new directory in the current directory
+func (h *BufPane) MkdirCmd(args []string) {
+	if len(args) > 0 {
+		if err := os.Mkdir(args[0], 0755); err != nil {
+			InfoBar.Error(err)
+			return
+		}
+		InfoBar.Message("Create " + args[0])
 	}
 }
 
@@ -292,12 +388,7 @@ func (h *BufPane) MemUsageCmd(args []string) {
 
 // PwdCmd prints the current working directory
 func (h *BufPane) PwdCmd(args []string) {
-	wd, err := os.Getwd()
-	if err != nil {
-		InfoBar.Message(err.Error())
-	} else {
-		InfoBar.Message(wd)
-	}
+	InfoBar.Message(util.WorkDir)
 }
 
 // OpenCmd opens a new buffer with a given filename

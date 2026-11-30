@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/micro-editor/micro/v2/internal/buffer"
+	"github.com/micro-editor/micro/v2/internal/util"
 )
 
 // The InfoBuf displays messages and other info at the bottom of the screen.
@@ -87,7 +88,8 @@ func (i *InfoBuf) Error(msg ...any) {
 		i.Msg = fmt.Sprint(msg...)
 		i.HasMessage, i.HasError = false, true
 	}
-	// TODO: add to log?
+
+	util.Logger.Print(msg)
 }
 
 // Prompt starts a prompt for the user, it takes a prompt, a possibly partially filled in msg
