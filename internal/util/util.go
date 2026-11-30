@@ -49,8 +49,6 @@ var (
 	ErrOverwrite = OverwriteError{}
 	// Logger for errors and info messages
 	Logger *log.Logger
-	// Debug logger if compile-time variables is set
-	DebugLogger *log.Logger
 	// WorkingDir is Micro's working directory
 	// It changes only through cd command
 	WorkDir string
