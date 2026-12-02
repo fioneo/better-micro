@@ -64,6 +64,7 @@ func InitCommands() {
 		"touch":       {(*BufPane).TouchCmd, nil},
 		"mkdir":       {(*BufPane).MkdirCmd, nil},
 		"pwd":         {(*BufPane).PwdCmd, nil},
+		"filemanager": {(*BufPane).FileManagerCmd, nil},
 		"open":        {(*BufPane).OpenCmd, buffer.FileComplete},
 		"tabmove":     {(*BufPane).TabMoveCmd, nil},
 		"tabswitch":   {(*BufPane).TabSwitchCmd, nil},
@@ -306,23 +307,7 @@ func (h *BufPane) RmCmd(args []string) {
 			return
 		}
 
-	removePane:
-		for _, t := range Tabs.List {
-			for i, p := range t.Panes {
-				if p.Name() == info.Name() {
-					if len(Tabs.List) > 1 && len(t.Panes) == 1 {
-						Tabs.RemoveTab(t.ID())
-					} else if len(Tabs.List) == 1 {
-						h.ForceQuit()
-					} else if len(t.Panes) > 1 {
-						t.RemovePane(i)
-					}
-					break removePane
-				}
-			}
-		}
-
-		InfoBar.Message("Remove ", info.Name())
+		WriteLog("Remove " + info.Name())
 	}
 }
 
@@ -345,7 +330,7 @@ func (h *BufPane) RenameCmd(args []string) {
 			}
 		}
 
-		InfoBar.Message(fmt.Sprintf("Rename %s to %s", args[0], args[1]))
+		WriteLog(fmt.Sprintf("Rename %s to %s", args[0], args[1]))
 	}
 }
 
@@ -360,7 +345,7 @@ func (h *BufPane) TouchCmd(args []string) {
 			return
 		}
 		f.Close()
-		InfoBar.Message("Create " + args[0])
+		WriteLog("Create " + args[0])
 	}
 }
 
@@ -371,7 +356,7 @@ func (h *BufPane) MkdirCmd(args []string) {
 			InfoBar.Error(err)
 			return
 		}
-		InfoBar.Message("Create " + args[0])
+		WriteLog("Create " + args[0])
 	}
 }
 
@@ -637,6 +622,10 @@ func (h *BufPane) HSplitCmd(args []string) {
 // EvalCmd evaluates a lua expression
 func (h *BufPane) EvalCmd(args []string) {
 	InfoBar.Error("Eval unsupported")
+}
+
+func (h *BufPane) FileManagerCmd(args []string) {
+	FileManager.Start()
 }
 
 // NewTabCmd opens one or more tabs with the files given as arguments
