@@ -39,6 +39,7 @@ var bufdefaults = map[string]string{
 	"Tab":            "Autocomplete|IndentSelection|InsertTab",
 	"Backtab":        "CycleAutocompleteBack|OutdentSelection|OutdentLine",
 	"Ctrl-o":         "OpenFile",
+	"Alt-Tab":        "OpenFileManager",
 	"Ctrl-s":         "Save",
 	"Ctrl-f":         "Find",
 	"Alt-F":          "FindLiteral",

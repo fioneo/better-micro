@@ -1699,6 +1699,11 @@ func (h *BufPane) OpenFile() bool {
 	return true
 }
 
+func (h *BufPane) OpenFileManager() bool {
+	FileManager.Toggle()
+	return true
+}
+
 // JumpLine asks the user to enter a line number to jump to
 func (h *BufPane) JumpLine() bool {
 	InfoBar.Prompt("> ", "goto ", "Command", nil, func(resp string, canceled bool) {

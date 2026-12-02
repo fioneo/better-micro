@@ -795,6 +795,7 @@ var BufKeyActions = map[string]BufKeyAction{
 	"PastePrimary":              (*BufPane).PastePrimary,
 	"SelectAll":                 (*BufPane).SelectAll,
 	"OpenFile":                  (*BufPane).OpenFile,
+	"OpenFileManager":           (*BufPane).OpenFileManager,
 	"Start":                     (*BufPane).Start,
 	"End":                       (*BufPane).End,
 	"PageUp":                    (*BufPane).PageUp,
