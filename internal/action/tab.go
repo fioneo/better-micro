@@ -16,7 +16,8 @@ import (
 // at the top of the screen
 type TabList struct {
 	*display.TabWindow
-	List []*Tab
+	List    []*Tab
+	display bool
 }
 
 // NewTabList creates a TabList from a list of buffers by creating a Tab
@@ -26,7 +27,8 @@ func NewTabList(bufs []*buffer.Buffer) *TabList {
 	iOffset := config.GetInfoBarOffset()
 	tl := new(TabList)
 	tl.List = make([]*Tab, len(bufs))
-	if tabBarVisible(len(bufs)) {
+	tl.display = true
+	if tl.tabBarVisible(len(bufs)) {
 		for i, b := range bufs {
 			tl.List[i] = NewTabFromBuffer(0, 1, w, h-1-iOffset, b)
 		}
@@ -70,36 +72,46 @@ func (t *TabList) RemoveTab(id uint64) {
 			}
 			t.Resize()
 			t.UpdateNames()
+
 			return
 		}
+
 	}
 }
 
-// tabBarVisible reports whether the tab bar should be drawn. It is normally
-// only shown when more than one tab is open, but the tabalways option forces
-// it to always be visible
-func tabBarVisible(numTabs int) bool {
-	return numTabs > 1 || config.GetGlobalOption("tabalways").(bool)
+// SetDisplay sets whether the tab bar is allowed to be displayed
+// It is mainly used by the file manager, which hides the bar while it is open
+func (t *TabList) SetDisplay(display bool) {
+	t.display = display
+	t.Resize()
+}
+
+// tabBarVisible reports whether the tab bar should be drawn.
+// It is shown when more than one tab is open, or always if the tabalways
+// option is set. In either case it is hidden when Tabs.display is false.
+func (t *TabList) tabBarVisible(numTabs int) bool {
+	return (numTabs > 1 || config.GetGlobalOption("tabalways").(bool)) && Tabs.display
 }
 
 // Resize resizes all elements within the tab list
-// One thing to note is that when the tab bar is hidden (only 1 tab open and
-// tabalways off) the panes occupy the full height, so resizing must take
-// that into account
+// One thing to note is that when the tab bar is hidden
+// the panes occupy the full height, so resizing must take that into account
 func (t *TabList) Resize() {
 	w, h := screen.Screen.Size()
 	iOffset := config.GetInfoBarOffset()
 	InfoBar.Resize(w, h-1)
-	if tabBarVisible(len(t.List)) {
+	if t.tabBarVisible(len(t.List)) {
 		for _, p := range t.List {
 			p.Y = 1
 			p.Node.Resize(w, h-1-iOffset)
 			p.Resize()
 		}
-	} else if len(t.List) == 1 {
-		t.List[0].Y = 0
-		t.List[0].Node.Resize(w, h-iOffset)
-		t.List[0].Resize()
+	} else {
+		for _, p := range t.List {
+			p.Y = 0
+			p.Node.Resize(w, h-iOffset)
+			p.Resize()
+		}
 	}
 	t.TabWindow.Resize(w, h)
 }
@@ -114,7 +126,7 @@ func (t *TabList) HandleEvent(event tcell.Event) {
 		mx, my := e.Position()
 		switch e.Buttons() {
 		case tcell.Button1:
-			if my == t.Y && tabBarVisible(len(t.List)) {
+			if my == t.Y && t.tabBarVisible(len(t.List)) {
 				if mx == 0 {
 					t.Scroll(-4)
 				} else if mx == t.Width-1 {
@@ -134,12 +146,12 @@ func (t *TabList) HandleEvent(event tcell.Event) {
 				return
 			}
 		case tcell.WheelUp:
-			if my == t.Y && tabBarVisible(len(t.List)) {
+			if my == t.Y && t.tabBarVisible(len(t.List)) {
 				t.Scroll(4)
 				return
 			}
 		case tcell.WheelDown:
-			if my == t.Y && tabBarVisible(len(t.List)) {
+			if my == t.Y && t.tabBarVisible(len(t.List)) {
 				t.Scroll(-4)
 				return
 			}
@@ -151,7 +163,7 @@ func (t *TabList) HandleEvent(event tcell.Event) {
 // Display updates the names and then displays the tab bar
 func (t *TabList) Display() {
 	t.UpdateNames()
-	if tabBarVisible(len(t.List)) {
+	if t.tabBarVisible(len(t.List)) {
 		t.TabWindow.Display()
 	}
 }
@@ -159,19 +171,27 @@ func (t *TabList) Display() {
 func (t *TabList) SetActive(a int) {
 	t.TabWindow.SetActive(a)
 
+	changed := false
+
 	for i, p := range t.List {
 		if i == a {
 			if !p.isActive {
 				p.isActive = true
-
-				err := config.RunPluginFn("onSetActive", luar.New(ulua.L, p.CurPane()))
-				if err != nil {
-					screen.TermMessage(err)
+				if bp := p.CurPane(); bp != nil {
+					err := config.RunPluginFn("onSetActive", luar.New(ulua.L, bp))
+					if err != nil {
+						screen.TermMessage(err)
+					}
 				}
+				changed = true
 			}
 		} else {
 			p.isActive = false
 		}
+	}
+
+	if FileManager != nil && FileManager.Started() && changed {
+		FileManager.Quit()
 	}
 }
 
@@ -228,7 +248,17 @@ func InitTabs(bufs []*buffer.Buffer) {
 }
 
 func MainTab() *Tab {
+	if Tabs.Active() < 0 || Tabs.Active() >= len(Tabs.List) {
+		return Tabs.List[len(Tabs.List)-1]
+	}
 	return Tabs.List[Tabs.Active()]
+}
+
+func PrevTab() *Tab {
+	if Tabs.Previous() < 0 || Tabs.Previous() >= len(Tabs.List) {
+		return Tabs.List[len(Tabs.List)-1]
+	}
+	return Tabs.List[Tabs.Previous()]
 }
 
 // A Tab represents a single tab

@@ -10,11 +10,12 @@ import (
 )
 
 type TabWindow struct {
-	Names   []string
-	active  int
-	Y       int
-	Width   int
-	hscroll int
+	Names    []string
+	active   int
+	previous int
+	Y        int
+	Width    int
+	hscroll  int
 }
 
 func NewTabWindow(w int, y int) *TabWindow {
@@ -68,7 +69,12 @@ func (w *TabWindow) Active() int {
 	return w.active
 }
 
+func (w *TabWindow) Previous() int {
+	return w.previous
+}
+
 func (w *TabWindow) SetActive(a int) {
+	w.previous = w.active
 	w.active = a
 	x := 2
 	s := w.TotalSize()
