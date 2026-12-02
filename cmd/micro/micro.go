@@ -410,7 +410,7 @@ func main() {
 					b.Backup()
 				}
 			}
-			log.Print(err)
+			util.Logger.Println(err)
 			exit(1)
 		}
 	}()
