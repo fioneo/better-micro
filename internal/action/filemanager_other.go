@@ -1,3 +1,6 @@
+//go:build !unix
+// +build !unix
+
 package action
 
 import (
@@ -19,11 +22,12 @@ type FileManagerPane struct {
 
 	previewBuf *BufPane
 
-	entries []os.DirEntry // its contents
-	cursor  int           // index of the selected entry
-	offset  int           // index of the first visible entry
-	filter  string        // items filter
-	dot     bool          // show dotfiles
+	entries  []os.DirEntry  // its contents
+	cursor   int            // index of the selected entry
+	offset   int            // index of the first visible entry
+	filter   string         // items filter
+	dotFiles bool           // show dotfiles
+	cursors  map[string]int // map of previously opened paths
 
 	started bool
 }
@@ -70,7 +74,7 @@ func (fm *FileManagerPane) Started() bool {
 // Quit closes the pane
 func (fm *FileManagerPane) Quit() {
 	fm.started = false
-	Tabs.SetActive(tabIndex(PrevTab()))
+	Tabs.SetActive(TabIndex(PrevTab()))
 	Tabs.RemoveTab(fm.ID())
 	Tabs.SetDisplay(true)
 }
@@ -105,7 +109,7 @@ func (fm *FileManagerPane) readDir(path string) error {
 		entries = filtered
 	}
 
-	if !fm.dot {
+	if !fm.dotFiles {
 		filtered := make([]os.DirEntry, 0, len(entries))
 		for _, entry := range entries {
 			if strings.HasPrefix(entry.Name(), ".") {
@@ -125,12 +129,10 @@ func (fm *FileManagerPane) readDir(path string) error {
 
 // Refresh re-reads the current directory, keeping the selection if possible.
 func (fm *FileManagerPane) Refresh() {
-	name := fm.selectedName()
 	if err := fm.readDir(util.WorkDir); err != nil {
 		InfoBar.Error(err)
 		return
 	}
-	fm.selectName(name)
 }
 
 // selected returns the selected entry, or nil if the directory is empty.
@@ -146,16 +148,6 @@ func (fm *FileManagerPane) selectedName() string {
 		return e.Name()
 	}
 	return ""
-}
-
-// selectName moves the cursor to the entry with the given name, if present.
-func (fm *FileManagerPane) selectName(name string) {
-	for i, e := range fm.entries {
-		if e.Name() == name {
-			fm.cursor = i
-			return
-		}
-	}
 }
 
 func (fm *FileManagerPane) move(delta int) {
@@ -178,12 +170,10 @@ func (fm *FileManagerPane) enter() {
 
 // up goes to the parent directory and selects the directory we came from.
 func (fm *FileManagerPane) up() {
-	from := filepath.Base(util.WorkDir)
 	if err := fm.readDir(filepath.Dir(util.WorkDir)); err != nil {
 		InfoBar.Error(err)
 		return
 	}
-	fm.selectName(from)
 }
 
 // split opens the selected file in a vertical split.
@@ -210,15 +200,6 @@ func (fm *FileManagerPane) split() {
 	fm.previewBuf = fm.VSplitIndex(buf, true)
 }
 
-func tabIndex(t *Tab) int {
-	for i, tab := range Tabs.List {
-		if tab == t {
-			return i
-		}
-	}
-	return -1
-}
-
 func (fm *FileManagerPane) open() {
 	e := fm.selected()
 	if e == nil || e.IsDir() {
@@ -238,7 +219,7 @@ func (fm *FileManagerPane) open() {
 			return
 		}
 		fm.Quit()
-		Tabs.SetActive(tabIndex(PrevTab()))
+		Tabs.SetActive(TabIndex(PrevTab()))
 		h.OpenBuffer(b)
 	}
 
@@ -258,8 +239,8 @@ func (fm *FileManagerPane) newTabOpen() {
 	fm.QuitWithCmd(fm.NewTabCmd, []string{e.Name()})
 }
 
-func (fm *FileManagerPane) toggleDot() {
-	fm.dot = !fm.dot
+func (fm *FileManagerPane) toggleDotFiles() {
+	fm.dotFiles = !fm.dotFiles
 	fm.Refresh()
 }
 
@@ -297,7 +278,6 @@ func (fm *FileManagerPane) promptRename() {
 		}
 		fm.RenameCmd([]string{old, name})
 		fm.Refresh()
-		fm.selectName(name)
 	})
 }
 
@@ -308,7 +288,6 @@ func (fm *FileManagerPane) promptCreate(what string, create func([]string)) {
 		}
 		create([]string{name})
 		fm.Refresh()
-		fm.selectName(name)
 	})
 }
 
@@ -346,7 +325,6 @@ func (fm *FileManagerPane) HandleEvent(e tcell.Event) {
 			return
 		case tcell.KeyRune:
 			switch e.Rune() {
-			// Show bindings
 			case 'k':
 				fm.move(-1)
 			case 'j':
@@ -372,7 +350,7 @@ func (fm *FileManagerPane) HandleEvent(e tcell.Event) {
 			case 'N':
 				fm.promptCreate("directory", fm.MkdirCmd)
 			case 'i':
-				fm.toggleDot()
+				fm.toggleDotFiles()
 			}
 		}
 	}
