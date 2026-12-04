@@ -247,6 +247,15 @@ func InitTabs(bufs []*buffer.Buffer) {
 	screen.RestartCallback = Tabs.ResetMouse
 }
 
+func TabIndex(t *Tab) int {
+	for i, tab := range Tabs.List {
+		if tab == t {
+			return i
+		}
+	}
+	return -1
+}
+
 func MainTab() *Tab {
 	if Tabs.Active() < 0 || Tabs.Active() >= len(Tabs.List) {
 		return Tabs.List[len(Tabs.List)-1]
